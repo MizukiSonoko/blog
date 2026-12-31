@@ -24,8 +24,8 @@ Quartz 4 で静的生成する個人ブログ。`publish` ブランチへの pus
 
 ## 検証
 
-- `npx quartz build` が通ること（front matter の崩れやリンク切れはここで落ちる）
-- 新しい記事は `tags` に `tech` か `note` を含むこと
+- `npx quartz build` が通ること（front matter の崩れなど、生成が止まる問題はここで落ちる。リンク切れは落ちない）
+- `python3 scripts/check-articles.py` が通ること（分岐元から追加・変更した記事の front matter: title / date / tags に tech か note / draft、本文に `#` 見出しが無いこと。`--self-test` で自己テスト）
 
 ## 触らないもの
 
