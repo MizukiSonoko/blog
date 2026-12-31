@@ -67,7 +67,7 @@ def front_matter(text: str) -> dict:
         return {}
     fm, key = {}, None
     for line in m.group(1).splitlines():
-        if re.match(r"^\s+-\s+", line) and key:           # 複数行リスト
+        if re.match(r"^\s*-\s+", line) and key:           # 複数行リスト（字下げなしも可）
             fm.setdefault(key, []).append(line.strip()[1:].strip().strip("\"'"))
             continue
         km = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
@@ -101,10 +101,29 @@ def check(path: Path) -> list[str]:
         problems.append(f"{path}: draft は true か false")
     if not re.match(r"^\d{4}-\d{2}-\d{2}", str(fm.get("date", ""))):
         problems.append(f"{path}: date は YYYY-MM-DD")
+    title = fm.get("title")
+    if title in (None, "", []) or not str(title).strip():   # `title:` だけ（値なし）も空
+        problems.append(f"{path}: title が空")
     body = text[re.match(r"^---\n.*?\n---\n", text, re.S).end():]
-    if re.search(r"^# ", body, re.M):
+    if re.search(r"^# ", _without_code_blocks(body), re.M):   # コードブロック内の # コメントは見出しではない
         problems.append(f"{path}: 本文に # 見出しがある（title が h1 なので ## から）")
     return problems
+
+
+def _without_code_blocks(body: str) -> str:
+    """フェンスコードブロック（``` と ~~~）の中身を除く。"""
+    out, fence = [], None
+    for line in body.splitlines():
+        m = re.match(r"^\s*(```+|~~~+)", line)
+        if m:
+            if fence is None:
+                fence = m.group(1)[0]
+            elif line.strip().startswith(fence):
+                fence = None
+            continue
+        if fence is None:
+            out.append(line)
+    return "\n".join(out)
 
 
 SELF_TEST = """---
@@ -133,6 +152,15 @@ def self_test() -> int:
         p.write_text(SELF_TEST.replace("tags: [tech]", "tags: [hobby]").replace("## 見出し", "# 見出し"), encoding="utf-8")
         fails += [] if len(check(p)) == 2 else [f"tags と # 見出しの検出: {check(p)}"]
     fails += [] if _status_paths("R  content/new.md\0content/old.md\0 M content/a.md\0D  content/gone.md\0") == ["content/new.md", "content/a.md"] else ["status の改名・削除の扱い"]
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "c.md"
+        p.write_text(SELF_TEST + "\n```bash\n# これはコメント\necho hi\n```\n\n~~~\n# これもコメント\n~~~\n", encoding="utf-8")
+        fails += [] if check(p) == [] else [f"コードブロック内の # を見出し扱い: {check(p)}"]
+        p.write_text(SELF_TEST + "\n# 本当の見出し\n", encoding="utf-8")
+        fails += [] if any("# 見出し" in x for x in check(p)) else ["コード外の # 見出しを見逃し"]
+        p.write_text("---\ntitle:\ndate: 2026-01-01\ntags:\n- note\ndraft: false\n---\n本文\n", encoding="utf-8")
+        r = check(p)
+        fails += [] if any("title が空" in x for x in r) and not any("tags に" in x for x in r) else [f"空 title と字下げなしリスト: {r}"]
     for f in fails:
         print("SELF-TEST FAIL:", f)
     print("self-test:", "ok" if not fails else f"{len(fails)} failure(s)")
