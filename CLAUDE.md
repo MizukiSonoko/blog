@@ -1,0 +1,33 @@
+# Mizuki Memo（blog.mizuki.io）
+
+Quartz 4 で静的生成する個人ブログ。`publish` ブランチへの push が GitHub Pages へのデプロイ（＝公開）になる。
+記事は `content/` 直下の Markdown。`npx quartz build` で `public/` に生成される（`public/` はコミットしない）。
+
+## 記事の書き方（自動生成・手書き共通）
+
+- ファイル名: `content/NN-slug.md`（NN は 2 桁の連番、slug は英小文字とハイフン）。既存の番号は変えない
+- front matter（必須）:
+  ```yaml
+  ---
+  title: 記事タイトル
+  date: 2026-12-31
+  tags: [tech]          # tech / note のどちらかを必ず含める。他に go, python, ai など
+  draft: false          # true のときは公開ビルドに含まれない
+  ---
+  ```
+- 言語: 日本語（既存記事に英語のものもあるが、新規は日本語）。見出しは `##` から始め、`#` は使わない（title が h1）
+- 長さの目安: 1,500〜4,000 字。冒頭 3 行で「誰向けに、何が分かるか」を書く
+- 構成: 結論 → 背景 → 本論（見出し 3〜6 個）→ まとめ。箇条書きと短いコード例を使い、長い引用は避ける
+- 事実と出典: 出典のない数字・固有名詞の断定は書かない。参照したものは末尾の「参考」にリンクで残す。推測は推測と書く
+- 書かないこと: 個人情報、社内固有の情報（顧客名、未公開の数値）、他人の文章の転載
+- 公開の流れ: PR → レビュー（ゲート） → Slack で承認 → `publish` にマージ → 自動デプロイ。承認前に `draft: true` のまま置くのは可
+
+## 検証
+
+- `npx quartz build` が通ること（front matter の崩れやリンク切れはここで落ちる）
+- 新しい記事は `tags` に `tech` か `note` を含むこと
+
+## 触らないもの
+
+- `quartz/` 配下（Quartz 本体。更新は `npx quartz update` で upstream から取り込む）
+- `quartz.config.ts` / `quartz.layout.ts`（サイト設定。変えるときは人が判断）
