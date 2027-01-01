@@ -42,7 +42,10 @@ def main(argv: list[str]) -> int:
         text = open(path, encoding="utf-8").read()
         body = text.split("---", 2)[2] if text.startswith("---") else text
         user = f"## 書き手の知的署名\n{signature[:3000]}\n\n## 記事\n{body[:9000]}"
-        proc = subprocess.run([LOCAL_LLM, "-s", SYSTEM, "--max", "1200", user], capture_output=True, text=True, timeout=600)
+        try:
+            proc = subprocess.run([LOCAL_LLM, "-s", SYSTEM, "--max", "1200", user], capture_output=True, text=True, timeout=int(os.environ.get("BRAND_REVIEW_TIMEOUT", "900")))
+        except subprocess.TimeoutExpired:
+            print(f"{path}: ローカル LLM が時間内に答えませんでした（GPU が他の処理で埋まっている可能性）。あとで再実行してください"); rc = 2; continue
         m = re.search(r"\{.*\}", proc.stdout, re.S)
         try:
             data = json.loads(m.group(0)) if m else {}
