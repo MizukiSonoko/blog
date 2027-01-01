@@ -22,9 +22,27 @@ Quartz 4 で静的生成する個人ブログ。`publish` ブランチへの pus
 - 書かないこと: 個人情報、社内固有の情報（顧客名、未公開の数値）、他人の文章の転載
 - 公開の流れ: PR → レビュー（ゲート） → Slack で承認 → `publish` にマージ → 自動デプロイ。承認前に `draft: true` のまま置くのは可
 
+## 意義の点検（書く前と、推敲の前に）
+
+文体の検査では「読んだ人に何が残るか」は見られない。`brand-writing` スキル（`.agents/skills/brand-writing/SKILL.md`）の手順で、
+書く前に核となる考えを 1 文に絞り、`docs/signature.md`（知的署名。人が確定する）のレンズで角度と根拠（体験・実測・作ったもの）を決める。
+下書きができたら `python3 scripts/brand-review.py content/NN-slug.md` で 6 観点（共感・新規性・単純さ・署名・権威づけ・行動）を採点し、3 点以下の観点を直してから文体の推敲に進む。結果は候補であって合否ではない。
+
+## 文体の推敲（記事を書いたら必ず）
+
+AI が書いた日本語の癖（比喩の動詞、間を作るだけの読点、太字のラベル、「AではなくB」、段落末の言い直し、ダッシュ）を取る。
+2 つのスキルが `.agents/skills/` に入っている（`npx skills add nanaism/yomiyasu` / `npx skills add minorun365/unslop-ai-text`。Claude Code からは `.claude/skills/` のリンクで見える）。
+
+1. `yomiyasu` で推敲する（Claude Code なら「content/NN-slug.md を yomiyasu で推敲して」。意味・条件・数値は変えない）
+2. `python3 scripts/check-style.py content/NN-slug.md` を実行し、「直す」を 0 件にする。「確認」は読んで判断する（直すか、理由があれば残す）
+3. 直した後は頭から通して読み、初めて読む人が一度で分からない文を直す
+
+`unslop-ai-text` の SKILL.md にある Gemini（ブラウザ操作）での見比べは、このリポジトリでは飛ばす（手順 3 を省き、検査と照合と自分の推敲だけを使う）。公開前の文章を外部に送らないため。使いたいときは人が明示的に頼む。
+
 ## 検証
 
 - `npx quartz build` が通ること（front matter の崩れなど、生成が止まる問題はここで落ちる。リンク切れは落ちない）
+- `python3 scripts/check-style.py` が通ること（追加・変更した記事に yomiyasu の error と unslop の「直す」が無いこと。warn / 確認は候補）
 - `python3 scripts/check-articles.py` が通ること（分岐元から追加・変更した記事の front matter: title / date / tags に tech か note / draft、本文に `#` 見出しが無いこと。`--self-test` で自己テスト）
 
 ## 触らないもの
