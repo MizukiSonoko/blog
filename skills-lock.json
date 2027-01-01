@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "unslop-ai-text": {
+      "commit": "6660af87a9b55a69f99b6e8f77a295bd09afe0ad",
+      "computedHash": "a494c738843b932531fdbcfa32cd1f9664e9f3bfbf228ff374fb1c9e4064a5c6",
+      "skillPath": "skills/unslop-ai-text/SKILL.md",
+      "source": "minorun365/unslop-ai-text",
+      "sourceType": "github"
+    },
+    "yomiyasu": {
+      "commit": "c39bffbcac7461f8d93c4f7c0c379d691ad947bc",
+      "computedHash": "d2a5acbaea86ee04c6806001a19314609bc8204b1b26bb59b4d6397eb5356234",
+      "skillPath": "skills/yomiyasu/SKILL.md",
+      "source": "nanaism/yomiyasu",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

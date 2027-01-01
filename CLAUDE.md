@@ -22,9 +22,21 @@ Quartz 4 で静的生成する個人ブログ。`publish` ブランチへの pus
 - 書かないこと: 個人情報、社内固有の情報（顧客名、未公開の数値）、他人の文章の転載
 - 公開の流れ: PR → レビュー（ゲート） → Slack で承認 → `publish` にマージ → 自動デプロイ。承認前に `draft: true` のまま置くのは可
 
+## 文体の推敲（記事を書いたら必ず）
+
+AI が書いた日本語の癖（比喩の動詞、間を作るだけの読点、太字のラベル、「AではなくB」、段落末の言い直し、ダッシュ）を取る。
+2 つのスキルが `.agents/skills/` に入っている（`npx skills add nanaism/yomiyasu` / `npx skills add minorun365/unslop-ai-text`。Claude Code からは `.claude/skills/` のリンクで見える）。
+
+1. `yomiyasu` で推敲する（Claude Code なら「content/NN-slug.md を yomiyasu で推敲して」。意味・条件・数値は変えない）
+2. `python3 scripts/check-style.py content/NN-slug.md` を実行し、「直す」を 0 件にする。「確認」は読んで判断する（直すか、理由があれば残す）
+3. 直した後は頭から通して読み、初めて読む人が一度で分からない文を直す
+
+`unslop-ai-text` の Gemini での見比べ（ブラウザ操作）は任意。公開前の情報を外部に送ることになるので、使うときは内容を確かめる。
+
 ## 検証
 
 - `npx quartz build` が通ること（front matter の崩れなど、生成が止まる問題はここで落ちる。リンク切れは落ちない）
+- `python3 scripts/check-style.py` が通ること（追加・変更した記事に yomiyasu の error と unslop の「直す」が無いこと。warn / 確認は候補）
 - `python3 scripts/check-articles.py` が通ること（分岐元から追加・変更した記事の front matter: title / date / tags に tech か note / draft、本文に `#` 見出しが無いこと。`--self-test` で自己テスト）
 
 ## 触らないもの
