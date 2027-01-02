@@ -15,6 +15,12 @@ from pathlib import Path
 REQUIRED_TAG = {"tech", "note"}
 
 
+TITLE_MAX = 30     # 題名の字数（目安 25）
+BODY_MAX = 3000    # 本文の字数（空白・コード除く。目安 1,200〜2,500）
+H2_MAX = 7         # ## 見出しの数（目安 4〜7）
+PARA_MAX = 260     # 1 段落の字数（目安 200）
+
+
 def _status_paths(raw: str) -> list[str]:
     """`git status --porcelain -z` を読む。改名（R / C）は「新パス NUL 旧パス」の順で 2 要素になるので旧パスを読み飛ばす。削除は対象外。"""
     out, parts, i = [], raw.split("\0"), 0
@@ -107,6 +113,25 @@ def check(path: Path) -> list[str]:
     body = text[re.match(r"^---\n.*?\n---\n", text, re.S).end():]
     if re.search(r"^# ", _without_code_blocks(body), re.M):   # コードブロック内の # コメントは見出しではない
         problems.append(f"{path}: 本文に # 見出しがある（title が h1 なので ## から）")
+    # 読みやすさ（2027-01-02: 題名が長い・文字が多い・構成が追いにくい、という指摘から）
+    if title and len(str(title)) > TITLE_MAX:
+        problems.append(f"{path}: title が {len(str(title))} 字（上限 {TITLE_MAX} 字。主張を 1 つに絞る）")
+    plain = _without_code_blocks(body)
+    chars = len(re.sub(r"\s", "", plain))
+    if chars > BODY_MAX:
+        problems.append(f"{path}: 本文が {chars} 字（上限 {BODY_MAX} 字。2 本に分けるか削る）")
+    h2 = len(re.findall(r"^## ", plain, re.M))
+    if h2 > H2_MAX:
+        problems.append(f"{path}: ## 見出しが {h2} 個（上限 {H2_MAX}。構成をまとめる）")
+    for para in re.split(r"\n\s*\n", plain):
+        t = para.strip()
+        if not t or t.startswith(("#", "|", "-", "*", ">", "!", "[", "1.", "2.", "3.")):
+            continue
+        if len(t) > PARA_MAX:
+            problems.append(f"{path}: {len(t)} 字の段落がある（上限 {PARA_MAX} 字。3 文以内に分ける）: {t[:30]}…")
+            break
+    if re.search(r"^\*\*\d+\.", plain, re.M):
+        problems.append(f"{path}: 太字の番号ラベル（**1. 〜**）で段落を始めている（### の小見出しにする）")
     return problems
 
 
