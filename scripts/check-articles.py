@@ -189,8 +189,6 @@ def self_test() -> int:
         p.write_text("---\ntitle:\ndate: 2026-01-01\ntags:\n- note\ndraft: false\n---\n本文\n", encoding="utf-8")
         r = check(p)
         fails += [] if any("title が空" in x for x in r) and not any("tags に" in x for x in r) else [f"空 title と字下げなしリスト: {r}"]
-    for f in fails:
-        print("SELF-TEST FAIL:", f)
     import tempfile
     from pathlib import Path as _P
     with tempfile.TemporaryDirectory() as tmp:
@@ -210,7 +208,7 @@ def self_test() -> int:
         fails += [] if any("段落がある" in x for x in art(body="## 見出し\n" + "あ" * (PARA_MAX + 1) + "\n")) else ["見出し直後に空行なしの長い段落も止める"]
         fails += [] if not any("段落がある" in x for x in art(body="https://example.com/" + "x" * 300 + " 短い文\n")) else ["URL は段落の字数に入れない"]
     for f in fails:
-        print("  -", f)
+        print("SELF-TEST FAIL:", f)
     print("self-test:", "ok" if not fails else f"{len(fails)} failure(s)")
     return 1 if fails else 0
 
