@@ -15,6 +15,12 @@ from pathlib import Path
 REQUIRED_TAG = {"tech", "note"}
 
 
+TITLE_MAX = 30     # 題名の字数（目安 25）
+BODY_MAX = 3000    # 本文の字数（空白・コード除く。目安 1,200〜2,500）
+H2_MAX = 7         # ## 見出しの数（目安 4〜7）
+PARA_MAX = 260     # 1 段落の字数（目安 200）
+
+
 def _status_paths(raw: str) -> list[str]:
     """`git status --porcelain -z` を読む。改名（R / C）は「新パス NUL 旧パス」の順で 2 要素になるので旧パスを読み飛ばす。削除は対象外。"""
     out, parts, i = [], raw.split("\0"), 0
@@ -107,6 +113,28 @@ def check(path: Path) -> list[str]:
     body = text[re.match(r"^---\n.*?\n---\n", text, re.S).end():]
     if re.search(r"^# ", _without_code_blocks(body), re.M):   # コードブロック内の # コメントは見出しではない
         problems.append(f"{path}: 本文に # 見出しがある（title が h1 なので ## から）")
+    # 読みやすさ（2027-01-02: 題名が長い・文字が多い・構成が追いにくい、という指摘から）
+    if title and len(str(title)) > TITLE_MAX:
+        problems.append(f"{path}: title が {len(str(title))} 字（上限 {TITLE_MAX} 字。主張を 1 つに絞る）")
+    plain = _without_code_blocks(body)
+    URL = r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'*+,;=%]+"   # ASCII の URL 文字だけ（直後の日本語を巻き込まない）
+    prose = re.sub(URL + r"|^\|.*$|[|*_`>#-]", "", plain, flags=re.M)   # URL・表・記号を除いた本文の字数
+    chars = len(re.sub(r"\s", "", prose))
+    if chars > BODY_MAX:
+        problems.append(f"{path}: 本文が {chars} 字（上限 {BODY_MAX} 字。2 本に分けるか削る）")
+    h2 = len(re.findall(r"^## ", plain, re.M))
+    if h2 > H2_MAX:
+        problems.append(f"{path}: ## 見出しが {h2} 個（上限 {H2_MAX}。構成をまとめる）")
+    no_heads = re.sub(r"^#{1,6} .*$", "", plain, flags=re.M)   # 見出し直後に空行が無くても、本文だけを段落として数える
+    for para in re.split(r"\n\s*\n", no_heads):
+        t = re.sub(URL, "", para).strip()   # 長いリンクで段落の字数が膨らまないように
+        if not t or re.match(r"^(#|\||- |\* |>|!\[|\d+\. )", t):   # 見出し・表・箇条書き・引用・画像は段落として数えない（太字やリンクで始まる段落は数える）
+            continue
+        if len(t) > PARA_MAX:
+            problems.append(f"{path}: {len(t)} 字の段落がある（上限 {PARA_MAX} 字。3 文以内に分ける）: {t[:30]}…")
+            break
+    if re.search(r"^\*\*\d+\.", plain, re.M):
+        problems.append(f"{path}: 太字の番号ラベル（**1. 〜**）で段落を始めている（### の小見出しにする）")
     return problems
 
 
@@ -161,6 +189,24 @@ def self_test() -> int:
         p.write_text("---\ntitle:\ndate: 2026-01-01\ntags:\n- note\ndraft: false\n---\n本文\n", encoding="utf-8")
         r = check(p)
         fails += [] if any("title が空" in x for x in r) and not any("tags に" in x for x in r) else [f"空 title と字下げなしリスト: {r}"]
+    import tempfile
+    from pathlib import Path as _P
+    with tempfile.TemporaryDirectory() as tmp:
+        def art(title="題名", body="本文\n"):
+            q = _P(tmp) / "content" / "99-x.md"; q.parent.mkdir(exist_ok=True)
+            q.write_text(f"---\ntitle: {title}\ndate: 2026-01-01\ntags: [note]\ndraft: false\n---\n{body}", encoding="utf-8"); return check(q)
+        fails += [] if not art("あ" * TITLE_MAX) and any("title が" in x for x in art("あ" * (TITLE_MAX + 1))) else ["題名の上限（ちょうどは通り、超過は止まる）"]
+        short = ("あ" * 200 + "\n\n") * (BODY_MAX // 200)   # 段落の上限に掛からない短い段落の並びで、本文の字数だけを試す
+        fails += [] if not art(body=short) and any("本文が" in x for x in art(body=short + "あ\n")) else ["本文の上限"]
+        fails += [] if not any("本文が" in x for x in art(body="https://example.com/" + "x" * BODY_MAX + "\n")) else ["URL は本文の字数に入れない"]
+        fails += [] if not art(body="".join(f"## h{i}\n\n文\n\n" for i in range(H2_MAX))) and any("## 見出しが" in x for x in art(body="".join(f"## h{i}\n\n文\n\n" for i in range(H2_MAX + 1)))) else ["見出し数の上限"]
+        fails += [] if not art(body="あ" * PARA_MAX + "\n") and any("段落がある" in x for x in art(body="あ" * (PARA_MAX + 1) + "\n")) else ["段落の上限"]
+        fails += [] if any("段落がある" in x for x in art(body="**強調**" + "あ" * PARA_MAX + "\n")) and not any("段落がある" in x for x in art(body="- " + "あ" * (PARA_MAX + 1) + "\n")) else ["太字で始まる段落は数え、箇条書きは数えない"]
+        fails += [] if any("太字の番号ラベル" in x for x in art(body="**1. 一つ目** 本文\n")) else ["太字の番号ラベルの検出"]
+        linked = ("[x](https://a.example/p)" + "あ" * 200 + "\n\n") * (BODY_MAX // 200) + "あ\n"
+        fails += [] if any("本文が" in x for x in art(body=linked)) else ["リンク直後の日本語も本文の字数に入れる"]
+        fails += [] if any("段落がある" in x for x in art(body="## 見出し\n" + "あ" * (PARA_MAX + 1) + "\n")) else ["見出し直後に空行なしの長い段落も止める"]
+        fails += [] if not any("段落がある" in x for x in art(body="https://example.com/" + "x" * 300 + " 短い文\n")) else ["URL は段落の字数に入れない"]
     for f in fails:
         print("SELF-TEST FAIL:", f)
     print("self-test:", "ok" if not fails else f"{len(fails)} failure(s)")
