@@ -196,7 +196,8 @@ def self_test() -> int:
             q = _P(tmp) / "content" / "99-x.md"; q.parent.mkdir(exist_ok=True)
             q.write_text(f"---\ntitle: {title}\ndate: 2026-01-01\ntags: [note]\ndraft: false\n---\n{body}", encoding="utf-8"); return check(q)
         fails += [] if not art("あ" * TITLE_MAX) and any("title が" in x for x in art("あ" * (TITLE_MAX + 1))) else ["題名の上限（ちょうどは通り、超過は止まる）"]
-        fails += [] if not art(body="あ" * BODY_MAX + "\n") and any("本文が" in x for x in art(body="あ" * (BODY_MAX + 1) + "\n")) else ["本文の上限"]
+        short = ("あ" * 200 + "\n\n") * (BODY_MAX // 200)   # 段落の上限に掛からない短い段落の並びで、本文の字数だけを試す
+        fails += [] if not art(body=short) and any("本文が" in x for x in art(body=short + "あ\n")) else ["本文の上限"]
         fails += [] if not any("本文が" in x for x in art(body="https://example.com/" + "x" * BODY_MAX + "\n")) else ["URL は本文の字数に入れない"]
         fails += [] if not art(body="".join(f"## h{i}\n\n文\n\n" for i in range(H2_MAX))) and any("## 見出しが" in x for x in art(body="".join(f"## h{i}\n\n文\n\n" for i in range(H2_MAX + 1)))) else ["見出し数の上限"]
         fails += [] if not art(body="あ" * PARA_MAX + "\n") and any("段落がある" in x for x in art(body="あ" * (PARA_MAX + 1) + "\n")) else ["段落の上限"]
